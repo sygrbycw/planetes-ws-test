@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 通信先を EMQX の WSS だけに制限。スクリプト・スタイルは同一オリジンのファイルのみ。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src wss://rd6ce23e.ala.asia-southeast1.emqxsl.com:8084; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>PLANETES Dial 360 Dev</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./vendor/mqtt-5.16.1.min.js" integrity="sha384-ilRYg/zm2XqUafLvBoGVk40UfNRnvUkYMy+e/JPo4YgsFR6X9Q3jYEkqFQXquX4r"></script>
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PLANETES <span>Dial 360</span></h1>
+    <p class="note">駆動ユニット検証用（開発者向け）。ページを開いただけでは接続も送信もしません。</p>
+  </header>
+
+  <!-- 接続 -->
+  <section class="panel">
+    <div class="status-row">
+      <span id="status" class="status" data-state="idle">未接続</span>
+      <span id="client-id" class="mono small"></span>
+    </div>
+    <label for="password">Password（planetes-web）</label>
+    <input id="password" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="毎回手入力（保存しません）">
+    <div class="row">
+      <button id="connect" type="button">接続</button>
+      <button id="disconnect" type="button" class="secondary" disabled>切断</button>
+    </div>
+    <label class="check"><input id="sub-status" type="checkbox"> 状態トピック planetes/01/status も受信する（EMQX の ACL 設定が必要）</label>
+  </section>
+
+  <!-- 停止（常に上部） -->
+  <section class="panel stop-panel">
+    <button id="stop" type="button" class="danger" disabled>停止（その場で保持）</button>
+    <p class="note">自動運転を止め、ATOM へ <span class="mono">{"v":1,"s":"hold"}</span> を送ります。異常時は<strong>USB を抜いて給電を止めて</strong>ください。</p>
+  </section>
+
+  <!-- 表示 -->
+  <section class="panel">
+    <div class="dial-wrap">
+      <svg id="dial" viewBox="-110 -110 220 220" role="img" aria-label="文字盤の目標と推定位置">
+        <circle r="100" class="dial-face"/>
+        <g id="ticks"></g>
+        <g id="est-needle"><line x1="0" y1="0" x2="0" y2="-84" class="needle-est"/><circle r="5" class="needle-hub"/></g>
+        <g id="target-mark"><path d="M0,-104 L-7,-92 L7,-92 Z" class="target-mark"/></g>
+        <path d="M0,-112 L-5,-104 L5,-104 Z" class="index-mark"/>
+      </svg>
+    </div>
+    <dl class="readout">
+      <dt>目標方位角</dt><dd id="r-target">—</dd>
+      <dt>目標の文字盤角</dt><dd id="r-phi">—</dd>
+      <dt>送ったサーボ指令値</dt><dd id="r-cmd">—</dd>
+      <dt>パルス幅（計算）</dt><dd id="r-us">—</dd>
+      <dt>推定の文字盤角</dt><dd id="r-est">—</dd>
+      <dt>実測値（センサー）</dt><dd id="r-measured">未接続（センサーなし）</dd>
+    </dl>
+    <p class="note">赤い三角＝目標、白い針＝推定（ATOM と同じ速度で動かした計算値。実際の位置ではありません）。上の小三角＝筐体の指標。</p>
+  </section>
+
+  <!-- 試験段階 -->
+  <section class="panel">
+    <h2>試験段階（安全な指令範囲）</h2>
+    <select id="stage"></select>
+    <p class="note" id="window-note"></p>
+    <div class="row">
+      <button id="center" type="button" disabled>中央へ（指令 90）</button>
+    </div>
+    <div class="row">
+      <button id="step-minus" type="button" class="secondary" disabled>− 指令</button>
+      <select id="step-size" aria-label="1 回の変化量">
+        <option value="1">1</option><option value="2" selected>2</option><option value="5">5</option><option value="10">10</option>
+      </select>
+      <button id="step-plus" type="button" class="secondary" disabled>＋ 指令</button>
+    </div>
+    <p class="note">接続後、最初は「中央へ」だけ押せます（ATOM は起動後の最初の指令を 90±10 しか受け付けません）。</p>
+  </section>
+
+  <!-- 方位で操作 -->
+  <section class="panel">
+    <h2>方位で操作</h2>
+    <label for="az-slider">方位角 <span id="az-slider-val" class="mono">0°</span>（指を離したときに送信）</label>
+    <input id="az-slider" type="range" min="0" max="359" step="1" value="0" disabled>
+    <div class="row four">
+      <button type="button" class="az secondary" data-az="0" disabled>北 0°</button>
+      <button type="button" class="az secondary" data-az="90" disabled>東 90°</button>
+      <button type="button" class="az secondary" data-az="180" disabled>南 180°</button>
+      <button type="button" class="az secondary" data-az="270" disabled>西 270°</button>
+    </div>
+    <label for="az-input">任意の方位角（0〜360）</label>
+    <div class="row">
+      <input id="az-input" type="text" inputmode="decimal" value="45" autocomplete="off">
+      <button id="az-send" type="button" disabled>送信</button>
+    </div>
+    <p id="az-msg" class="note"></p>
+  </section>
+
+  <!-- 自動運転 -->
+  <section class="panel">
+    <h2>自動運転</h2>
+    <label for="speed">回転速度 <span id="speed-val" class="mono"></span>（文字盤 °/秒）</label>
+    <input id="speed" type="range" min="5" max="120" step="5" value="30">
+    <label class="check"><input id="arm" type="checkbox" disabled> 自動運転を許可する（段階5・中央送信後のみ）</label>
+    <div class="row">
+      <button id="sweep" type="button" disabled>360° スイープ（0→360→0）</button>
+    </div>
+    <div class="row three">
+      <input id="rt-a" type="text" inputmode="decimal" value="0" aria-label="往復 A">
+      <input id="rt-b" type="text" inputmode="decimal" value="180" aria-label="往復 B">
+      <input id="rt-n" type="text" inputmode="numeric" value="3" aria-label="往復回数">
+    </div>
+    <div class="row">
+      <button id="roundtrip" type="button" disabled>往復運転（A ⇄ B、回数）</button>
+    </div>
+    <p id="auto-msg" class="note">停止中</p>
+  </section>
+
+  <!-- 校正 -->
+  <section class="panel">
+    <h2>原点・角度補正</h2>
+    <div class="grid">
+      <label>指令値の下限<input id="c-cmdMin" type="text" inputmode="decimal"></label>
+      <label>指令値の上限<input id="c-cmdMax" type="text" inputmode="decimal"></label>
+      <label>校正点 A の指令値<input id="c-calCmdA" type="text" inputmode="decimal"></label>
+      <label>校正点 B の指令値<input id="c-calCmdB" type="text" inputmode="decimal"></label>
+      <label>A→B の実測回転角（°）<input id="c-calSpanDeg" type="text" inputmode="decimal"></label>
+      <label>原点の指令値（空欄＝自動）<input id="c-originCmd" type="text" inputmode="decimal"></label>
+      <label>補正倍率<input id="c-gain" type="text" inputmode="decimal"></label>
+      <label>補正加算（°）<input id="c-trimDeg" type="text" inputmode="decimal"></label>
+      <label>デッドバンド（°）<input id="c-deadbandDeg" type="text" inputmode="decimal"></label>
+      <label>パルス幅 下限（µs）<input id="c-pulseMinUs" type="text" inputmode="decimal"></label>
+      <label>パルス幅 上限（µs）<input id="c-pulseMaxUs" type="text" inputmode="decimal"></label>
+      <label>0°/360° 付近の扱い
+        <select id="c-overlap"><option value="fixed">固定（0〜360 だけ使う）</option><option value="nearest">近い側（重なりを使う）</option></select>
+      </label>
+    </div>
+    <label class="check"><input id="c-invert" type="checkbox"> 回転方向を反転（指令値を増やすと文字盤が反時計回り）</label>
+    <div class="row">
+      <button id="cal-apply" type="button">適用</button>
+      <button id="cal-origin" type="button" class="secondary" disabled>今の位置を北（原点）にする</button>
+    </div>
+    <div class="row">
+      <button id="cal-reset" type="button" class="secondary">初期値に戻す</button>
+    </div>
+    <p id="cal-msg" class="note"></p>
+    <p class="note">設定はこの端末のブラウザーにだけ保存します（パスワードは保存しません）。</p>
+  </section>
+
+  <!-- ログ -->
+  <section class="panel">
+    <h2>送受信ログ</h2>
+    <pre id="log" class="mono"></pre>
+    <div class="row">
+      <button id="clear-log" type="button" class="secondary">ログを消去</button>
+    </div>
+  </section>
+</main>
+</body>
+</html>
