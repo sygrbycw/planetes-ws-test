@@ -7,7 +7,7 @@
 //   assembly 組み立てるたびに変わる：正面を指す指令値（ホーンの差し込み位置・小歯車の噛み合わせ）、正面オフセット
 //   preferences 使い心地：回転速度・平滑化・デッドバンド
 // 標準プロファイルとして他の組み立て・個体に使えるのは design と unit の直線部分（倍率・方向）だけ。
-import * as N from './nav-mapping.js?v=nav3';
+import * as N from './nav-mapping.js?v=nav3-std1';
 import * as D from './dial-mapping.js';
 
 export const FORMAT = 'planetes-mark1-calibration';
@@ -43,7 +43,7 @@ export function pickStored(read) {
     const s = tryOne(read(key));
     if (s) return { settings: s, source: key, label: label + '（この版ではまだ保存していません）', meta: null };
   }
-  return { settings: { ...N.NAV_DEFAULTS }, source: 'default', label: '既定値（未校正）', meta: null, invalidCurrent: Boolean(cur) };
+  return { settings: { ...N.NAV_DEFAULTS }, source: 'default', label: '標準値（Mark 1 r5 の実測。この端末ではまだ校正していません）', meta: null, invalidCurrent: Boolean(cur) };
 }
 
 // 保存する内容（_meta 付き）。
@@ -104,7 +104,8 @@ export function buildExport(s, { meta = null, source = '', label = '', now = new
       pulseMaxUs: s.pulseMaxUs,
       cmdMin: s.cmdMin,
       cmdMax: s.cmdMax,
-      nominalDegPerCmd: r3(D.degPerCmd(N.NAV_DEFAULTS)),
+      nominalDegPerCmd: r3(D.degPerCmd(D.DEFAULTS)),   // 歯車比からの理論値
+      standardDegPerCmd: N.MARK1_R5_STANDARD.degPerCmd,   // Mark 1 r5 の実測標準
     },
     unit: {
       degPerCmd: sum.degPerCmd,

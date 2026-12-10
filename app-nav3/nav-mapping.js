@@ -14,11 +14,25 @@ import { MAX_ACCURACY, MAX_SENSOR_AGE_MS, MAX_POSITION_AGE_MS } from './mqtt-map
 
 export const CENTER_CMD = D.CENTER_CMD;
 
+// Mark 1 r5 の標準校正（2026-12-09 に iPhone で目視校正した 4 回分・14 点の最小二乗。直線のみ）
+//   正面 0°：指令 89.6〜90.0（全体の当てはめ 89.87）→ 90 のまま
+//   指令 1 あたり 2.289 / 2.294 / 2.352 / 2.355°、全体 2.323°（理論値 2.148° より約 8% 大きい ＝ 以前の回りすぎの原因）
+//   180° の指令値は回ごとに 166.3〜168.7 とばらつく（歯車の遊び・目視の誤差）ため、区分補正は標準に含めない
+//   全 14 点に対する最大のずれ 約 3°
+export const MARK1_R5_STANDARD = Object.freeze({
+  degPerCmd: 2.323,
+  originCmd: 90,
+  invert: false,
+  source: '2026-12-09 目視校正 4 回（14 点）の最小二乗',
+});
+
 // 本体アプリ側の既定値。校正値（cmdMin〜pulseMaxUs・originCmd・invert）は試験アプリと同じ意味。
-// originCmd の既定 90：「指令 90 で目印が指標を指す」と仮定（未校正）。試験アプリの校正値を読み込むと置き換わる。
+// 既定は Mark 1 r5 の標準校正（上）。目視校正で保存するとその値に置き換わる。
 export const NAV_DEFAULTS = Object.freeze({
   ...D.DEFAULTS,
-  originCmd: 90,
+  calSpanDeg: Math.round(MARK1_R5_STANDARD.degPerCmd * (D.DEFAULTS.calCmdB - D.DEFAULTS.calCmdA) * 100) / 100,   // 418.14
+  originCmd: MARK1_R5_STANDARD.originCmd,
+  invert: MARK1_R5_STANDARD.invert,
   stage: 5,               // 本体アプリは試験段階を使わない（全範囲。上下限は cmdMin〜cmdMax）
   overlap: 'nearest',
   frontOffsetDeg: 0,

@@ -1,9 +1,9 @@
 // ハードウェア連動（MQTT）。compass-ui.js が毎描画で出す 'planetes:needle' を受け、
 // 明示的に接続・送信を有効化したときだけ、間引いて ATOM Lite へ角度を送る。
 // 方式：Mark 1（全方位の回転文字盤、nav-mapping.js）／旧版（正面±30°、mqtt-mapping.js。11/24 の動作確認済み）
-import { DEFAULT_SETTINGS, decide, shouldSend, validSettings } from './mqtt-mapping.js?v=nav3';
-import * as N from './nav-mapping.js?v=nav3';
-import * as C from './calib-store.js?v=nav3';
+import { DEFAULT_SETTINGS, decide, shouldSend, validSettings } from './mqtt-mapping.js?v=nav3-std1';
+import * as N from './nav-mapping.js?v=nav3-std1';
+import * as C from './calib-store.js?v=nav3-std1';
 
 // 接続情報（秘密ではない）。パスワードはここにもどこにも保存しない。
 const BROKER_URL = 'wss://rd6ce23e.ala.asia-southeast1.emqxsl.com:8084/mqtt';
@@ -476,8 +476,8 @@ ui.navApply.addEventListener('click', () => {
 });
 ui.navReset.addEventListener('click', () => {
   if (enabled) stopNeedle();
-  const r = persist({ ...N.NAV_DEFAULTS }, '既定値に戻す');   // 前の値は履歴に残る。以前の版の値に戻らないよう既定値を保存
-  renderNav(r.ok ? '既定値（未校正）に戻しました。前の値は「校正データ」の履歴から戻せます。' : r.note);
+  const r = persist({ ...N.NAV_DEFAULTS }, '標準値に戻す');   // 前の値は履歴に残る。以前の版の値に戻らないよう既定値を保存
+  renderNav(r.ok ? 'Mark 1 r5 の標準値（指令 1 あたり 2.323°）に戻しました。前の値は「校正データ」の履歴から戻せます。' : r.note);
 });
 ui.navImport.addEventListener('click', () => {
   const dial = storageGet(DIAL_STORAGE_KEY);
