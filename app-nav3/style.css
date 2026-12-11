@@ -78,9 +78,9 @@ button:disabled { opacity: .45; cursor: default; }
   position: absolute; top: 0.6%; left: 49.45%; width: 1.1%; height: 17.7%; background: #fff;
 }
 .destination-marker {
-  /* 目盛りの輪の外（半径 138〜147/180）、数字との間。純正と同じく先端は輪を向く。 */
-  position: absolute; top: 9.2%; left: 48.54%; width: 2.92%; height: 2.5%;
-  background: #ff3b30; clip-path: polygon(0 0, 100% 0, 50% 100%);
+  /* 目盛りの輪の外（半径 137〜149/180）、数字との間。頂点は外側＝目的地の方向を指す。 */
+  position: absolute; top: 8.6%; left: 48.1%; width: 3.8%; height: 3.3%;
+  background: #ff3b30; clip-path: polygon(50% 0, 100% 100%, 0 100%);
   transition: background-color 160ms ease-out;
 }
 .destination-marker.is-aligned { background-color: #ff7770; transition: none; }

@@ -64,6 +64,17 @@ const referenceTilt = 45;
 let poseOffset = null;
 let lastPoseHeading = null;
 
+// 方位盤が回っても、N・E・S・W と数字は純正と同じく常に正面（画面の下が文字の下）を向ける。
+let labelRotation = null;
+function uprightLabels(rotation) {
+  const value = Math.round(rotation * 10) / 10;
+  if (value === labelRotation) return;
+  labelRotation = value;
+  for (const text of dial.querySelectorAll('text')) {
+    text.setAttribute('transform', 'rotate(' + (-value) + ' ' + text.getAttribute('x') + ' ' + text.getAttribute('y') + ')');
+  }
+}
+
 function resolveReading(sensor, attitude, pose, accuracy) {
   if (!sensor) return null;
   const usable = sensor.degrees !== null && !(Number.isFinite(accuracy) && accuracy < 0);
@@ -298,6 +309,7 @@ function render() {
   }
   // 方位盤と三角を一緒に回し、三角の位置には真北からの目的地方位を重ねる。
   rotor.style.transform = 'rotate(' + (dialRotation ?? 0) + 'deg)';
+  uprightLabels(dialRotation ?? 0);
   markerOrbit.style.transform = 'rotate(' + (rotate ? target : 0) + 'deg)';
   dial.classList.toggle('is-aligned', alignDial);
   // ハードウェア連動（mqtt-link.js）へ生の相対角と判定材料を渡す。送信可否と間引きは受け手側で行う。
