@@ -1,6 +1,6 @@
-import { calculateNeedleAngle, shortestRotation, readHeading } from './heading.js';
+import { calculateNeedleAngle, shortestRotation, readHeading, normalizeAngle } from './heading.js';
 import { parseDeclination, correctHeading } from './declination.js';
-import { maxCompassTilt, resolveAttitude } from './attitude.js?v=ui1-5';
+import { resolveAttitude, poseHeading } from './attitude.js?v=ui2-2';
 import { createAlignmentDetector, createAlignmentFeedback } from './alignment.js?v=ui1-5';
 
 const byId = (id) => document.getElementById(id);
@@ -22,7 +22,15 @@ const visibleReadings = {
   distance: byId('compass-distance'),
   heading: byId('device-heading'),
   needle: byId('needle-heading'),
+  destinationBearing: byId('destination-bearing'),
 };
+const compassPoints = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+// 純正と同じ「111° SE」の形。真北から時計回りの目的地の方位（端末の向きでは変わらない）。
+function formatBearing(degrees) {
+  if (!Number.isFinite(degrees)) return '—';
+  const rounded = Math.round(degrees) % 360;
+  return rounded + '° ' + compassPoints[Math.round(rounded / 45) % 8];
+}
 const events = ['deviceorientation', 'deviceorientationabsolute'];
 const debugFields = ['alpha', 'beta', 'gamma', 'webkitCompassHeading', 'webkitCompassAccuracy', 'absolute'];
 let route;
@@ -50,6 +58,29 @@ const detectAlignment = createAlignmentDetector();
 const signalAlignment = createAlignmentFeedback(markerOrbit.querySelector('.destination-marker'));
 let alignmentSample;
 let levelPosition = [0, 0];
+// 傾けても使える方位：姿勢から出した向き（基準は任意）と、iPhone の方位とのずれ。
+// ずれは端末が水平に近い（傾き 45° 以下）あいだだけ測り直す。
+const referenceTilt = 45;
+let poseOffset = null;
+let lastPoseHeading = null;
+
+function resolveReading(sensor, attitude, pose, accuracy) {
+  if (!sensor) return null;
+  const usable = sensor.degrees !== null && !(Number.isFinite(accuracy) && accuracy < 0);
+  const flat = attitude !== null && attitude.tilt <= referenceTilt;
+  if (usable && flat && pose && pose.strength > 0.5) {
+    const measured = normalizeAngle(sensor.degrees - pose.azimuth);
+    poseOffset = poseOffset === null ? measured
+      : normalizeAngle(poseOffset + 0.2 * (normalizeAngle(measured - poseOffset + 180) - 180));
+  }
+  if (usable && pose && poseOffset !== null) {
+    // 北と南が入れ替わる直前（向きが定まらない）は、直前の向きを保つ。
+    if (pose.strength >= 0.1) lastPoseHeading = normalizeAngle(pose.azimuth + poseOffset);
+    if (lastPoseHeading !== null) return { ...sensor, degrees: lastPoseHeading, source: sensor.source + '＋姿勢' };
+  }
+  if (usable && flat) return sensor;
+  return { ...sensor, degrees: null, waitingFlat: usable };
+}
 
 function fitDestination() {
   const label = visibleReadings.destination;
@@ -90,7 +121,8 @@ function renderLevel(attitude) {
   const centered = !attitude || attitude.tilt < 2;
   const tilt = attitude ? Math.hypot(attitude.x, attitude.y) : 0;
   const scale = 108 / Math.max(1, tilt * 2);
-  levelPosition = centered ? [0, 0] : [attitude.x * scale, attitude.y * scale].map((value, index) => {
+  // 純正コンパスと同じく、丸は重りのように低い側へ動く（x・y は地球の上方向なので符号を反転）。
+  levelPosition = centered ? [0, 0] : [-attitude.x * scale, -attitude.y * scale].map((value, index) => {
     const previous = levelPosition[index];
     return Math.abs(value - previous) < 0.6 ? previous : previous + (value - previous) * 0.5;
   });
@@ -181,7 +213,12 @@ function scheduleRender() {
 }
 
 function render() {
-  const reading = sample ? readHeading(sample) : null;
+  const screenAngle = window.screen.orientation?.angle ?? window.orientation ?? 0;
+  const accuracy = sample?.webkitCompassAccuracy;
+  const attitude = sample ? resolveAttitude(sample.alpha, sample.beta, sample.gamma, screenAngle) : null;
+  const pose = sample ? poseHeading(sample.alpha, sample.beta, sample.gamma, screenAngle) : null;
+  const sensorReading = sample ? readHeading(sample) : null;
+  const reading = resolveReading(sensorReading, attitude, pose, accuracy);
   const manual = correctionMode.value === 'manual';
   manualCorrection.hidden = !manual;
   const manualDegrees = manual ? parseDeclination(correction.value) : null;
@@ -200,15 +237,13 @@ function render() {
       : '自動補正済み' + activeCorrection.warning;
   if (correctionStatus.textContent !== correctionLine) correctionStatus.textContent = correctionLine;
   correction.setAttribute('aria-invalid', String(invalidCorrection));
-  const trueHeading = reading ? correctHeading(reading, declination) : null;
-  const accuracy = sample?.webkitCompassAccuracy;
+  const trueHeading = reading?.degrees != null ? correctHeading(reading, declination) : null;
   updateText(byId('heading-accuracy-warning'), reading?.degrees != null &&
     (!Number.isFinite(accuracy) || accuracy > 20) ? '方位センサーの精度が低いか不明です。' : '');
   const target = route?.navigation?.bearingDegrees;
   const lowGpsAccuracy = route?.navigation?.distanceMeters <= route?.position?.accuracy;
-  const screenAngle = window.screen.orientation?.angle ?? window.orientation ?? 0;
-  const attitude = sample ? resolveAttitude(sample.alpha, sample.beta, sample.gamma, screenAngle) : null;
-  const validPose = attitude !== null && attitude.tilt <= maxCompassTilt;
+  // 傾きの上限はなし（純正と同じ）。姿勢が取れていればよい。
+  const validPose = attitude !== null;
   renderLevel(attitude);
   let angle = null;
   let notice = message;
@@ -216,10 +251,10 @@ function render() {
   if (mode === 'active' && !portrait) {
     notice = '縦画面に戻し、画面上端を前に向けてください。';
   } else if (sample) {
-    if (reading.degrees === null) notice = '北を基準とする端末方位を取得できません。';
+    if (reading.degrees === null) notice = reading.waitingFlat
+      ? 'いったんスマホを水平に近づけてください。北の基準を合わせます。' : '北を基準とする端末方位を取得できません。';
     else if (reading.reference === 'unknown') notice = '絶対方位イベントを受信しました。北の基準が未確認です。';
     else if (Number.isFinite(accuracy) && accuracy < 0) notice = '端末方位の精度が無効です。';
-    else if (!validPose) notice = '画面を上にして、傾きを' + maxCompassTilt + '°以内にしてください。';
     else if (!route?.destination) notice = '目的地を設定してください。';
     else if (!route.position || route.positionFailed) notice = '';
     else if (trueHeading === null) notice = activeCorrection.reason;
@@ -243,6 +278,7 @@ function render() {
   currentDestinationFull.hidden = !route?.destination;
   updateText(currentDestinationFull, route?.destination ? '使用中　' + destinationName : '');
   updateText(visibleReadings.bearing, route?.bearingText ?? '—');
+  updateText(visibleReadings.destinationBearing, formatBearing(route?.navigation?.bearingDegrees));
   updateText(visibleReadings.distance, route?.distanceText ?? '—');
   const rotate = angle !== null;
   const alignDial = mode === 'active' && portrait && trueHeading !== null &&
@@ -275,6 +311,9 @@ function render() {
   debug.textContent = [
     ...debugFields.map((key) => key + ': ' + (sample?.[key] ?? '—')),
     '採用データ: ' + (reading?.source ?? '—'),
+    'iPhone の方位（生）: ' + (sensorReading?.degrees == null ? '—' : displayAngle(sensorReading.degrees)),
+    '姿勢方位の基準ずれ: ' + (poseOffset === null ? '未測定（水平に近づけると測る）' : displayAngle(poseOffset)) +
+      ' · 向きの定まり ' + (pose ? pose.strength.toFixed(2) : '—'),
     '基準: ' + (reading?.reference === 'magnetic' ? '磁北' : '不明'),
     '画面角度: ' + screenAngle + '°',
     '端末の傾き: ' + (attitude ? attitude.tilt.toFixed(1) + '°' : '—'),
@@ -311,6 +350,9 @@ function stop(text = '方位センサーは停止中です。', isError = false)
   events.forEach((type) => window.removeEventListener(type, onReading));
   clearTimeout(timeout);
   sample = null;
+  // 再開後は姿勢の基準（alpha）が変わることがあるので、ずれは測り直す。
+  poseOffset = null;
+  lastPoseHeading = null;
   mode = 'idle';
   message = text;
   error = isError;

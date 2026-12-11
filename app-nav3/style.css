@@ -74,11 +74,13 @@ button:disabled { opacity: .45; cursor: default; }
 .compass-dial line { stroke: currentColor; }
 .compass-dial text { fill: currentColor; text-anchor: middle; dominant-baseline: central; }
 .compass-front {
-  position: absolute; top: 0.6%; left: 49.56%; width: .88%; height: 5.8%; background: #fff;
+  /* 数字の外側から、目盛りの輪の内縁（半径 114/180）までまっすぐ伸ばす。 */
+  position: absolute; top: 0.6%; left: 49.45%; width: 1.1%; height: 17.7%; background: #fff;
 }
 .destination-marker {
-  position: absolute; top: 17.8%; left: 48.54%; width: 2.92%; height: 2.34%;
-  background: #ff3b30; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  /* 目盛りの輪の外（半径 138〜147/180）、数字との間。純正と同じく先端は輪を向く。 */
+  position: absolute; top: 9.2%; left: 48.54%; width: 2.92%; height: 2.5%;
+  background: #ff3b30; clip-path: polygon(0 0, 100% 0, 50% 100%);
   transition: background-color 160ms ease-out;
 }
 .destination-marker.is-aligned { background-color: #ff7770; transition: none; }
@@ -97,11 +99,12 @@ button:disabled { opacity: .45; cursor: default; }
 .level-reticle::after, .level-cross::after { left: calc(50% - .5px); height: 100%; width: 1px; top: 0; }
 .level-cross::before, .level-cross::after { background: #b0b0b0; }
 #current-destination-full { overflow-wrap: anywhere; padding: 4px 0 8px; }
-.relative { display: grid; gap: 3px; }
-#needle-heading { font-size: clamp(3.6rem, 17vw, 6rem); font-weight: 220; line-height: 1.02; font-variant-numeric: tabular-nums; }
-.relative-label, .distance span:last-child, .status { color: var(--muted); font-size: .85rem; line-height: 1.5; }
-.distance { margin-top: 9px; font-size: 1.1rem; }
-.current-position { margin: 16px auto 0; line-height: 1.5; }
+.destination-bearing { margin: 0; }
+#destination-bearing { font-size: clamp(3.6rem, 17vw, 6rem); font-weight: 220; line-height: 1.02; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.distance span:last-child, .status { color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.distance { margin-top: 2px; font-size: .95rem; }
+.current-position { margin: 14px auto 0; line-height: 1.5; }
+.position-place { margin-top: 2px; font-size: 1.05rem; }
 .position-coordinates {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px;
   font-variant-numeric: tabular-nums;
@@ -256,7 +259,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 @media (max-height: 710px) {
   .compass { padding-top: 6px; }
   .compass-face { margin-block: 8px 12px; }
-  #needle-heading { font-size: clamp(2.8rem, 9svh, 4rem); }
+  #destination-bearing { font-size: clamp(2.8rem, 9svh, 4rem); }
   .current-position { margin-top: 9px; }
 }
 /* ハードウェア連動（MQTT） */

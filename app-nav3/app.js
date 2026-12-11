@@ -1,6 +1,7 @@
 import { createLocationTracker } from './location.js?v=ui1-2';
 import { updatePosition, showPositionError } from './navigation-ui.js';
 import { formatDms, formatMeters } from './position-display.js?v=ui1-2';
+import { updatePlaceName } from './place-name.js?v=ui2-1';
 
 const byId = id => document.getElementById(id);
 const once = byId('once');
@@ -24,6 +25,8 @@ function showStatus(message, shortMessage, error = false) {
   summary.dataset.error = String(error);
   if (status.textContent !== message) status.textContent = message;
   if (summary.textContent !== shortMessage) summary.textContent = shortMessage;
+  // 画面には問題があるときだけ出す（通常の「更新中」などは設定画面の詳細に残す）。
+  summary.hidden = !error;
 }
 
 function setMode(value) {
@@ -44,6 +47,7 @@ function showReading(reading) {
   byId('dms-latitude').textContent = formatDms(reading.latitude, 'latitude');
   byId('dms-longitude').textContent = formatDms(reading.longitude, 'longitude');
   byId('current-altitude').textContent = formatMeters(reading.altitude);
+  updatePlaceName(reading.latitude, reading.longitude);
   updatePosition(reading);
 }
 

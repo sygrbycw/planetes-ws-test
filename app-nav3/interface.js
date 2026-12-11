@@ -94,7 +94,8 @@ for (let angle = 0; angle < 360; angle += 2) {
   const [x2, y2] = point(angle, 134);
   draw('line', { x1, y1, x2, y2, 'stroke-width': major ? 1.8 : 0.75 });
   if (major) {
-    const [x, y] = point(angle, 155);
+    // 数字は輪の外周（134）から離し、間に目的地の三角形（138〜147）が入るようにする。
+    const [x, y] = point(angle, 163);
     draw('text', { x, y, 'font-size': 13 }, angle);
   }
 }

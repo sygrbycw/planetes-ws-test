@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self'; connect-src 'self' wss://rd6ce23e.ala.asia-southeast1.emqxsl.com:8084; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org wss://rd6ce23e.ala.asia-southeast1.emqxsl.com:8084; base-uri 'none'; form-action 'none'">
 <title>PLANETES</title>
 <meta name="apple-mobile-web-app-title" content="PLANETES">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=86">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=86">
-<link rel="stylesheet" href="./style.css?v=ui1-8-nav3">
+<link rel="stylesheet" href="./style.css?v=ui2-1">
 <link rel="stylesheet" href="./startup.css?v=ui1-8-scan6">
-<script type="module" src="./startup.js?v=ui1-8-nav3"></script>
-<script type="module" src="./app.js?v=ui1-2"></script>
+<script type="module" src="./startup.js?v=ui2-2"></script>
+<script type="module" src="./app.js?v=ui2-1"></script>
 <script defer src="./openlocationcode.js?v=1.0.3"></script>
 <script type="module" src="./favorites-ui.js?v=ui1-8-polish2"></script>
-<script type="module" src="./interface.js?v=ui1-8-full1"></script>
+<script type="module" src="./interface.js?v=ui2-1"></script>
 <script defer src="./vendor/mqtt-5.16.1.min.js" integrity="sha384-ilRYg/zm2XqUafLvBoGVk40UfNRnvUkYMy+e/JPo4YgsFR6X9Q3jYEkqFQXquX4r"></script>
 <script type="module" src="./mqtt-link.js?v=nav3-std1"></script>
 <script type="module" src="./calibrate.js?v=nav3-std1"></script>
@@ -47,15 +47,17 @@
       <span id="level-disc" class="level-disc"><span id="level-cross" class="level-cross"></span></span>
       <span id="level-reticle" class="level-reticle"></span>
     </div>
-    <div class="relative"><span id="needle-heading">—</span><span class="relative-label">正面から時計回り</span></div>
-    <p class="distance"><span id="compass-distance">—</span> <span>球面距離</span></p>
+    <p class="destination-bearing" aria-label="目的地の方位"><span id="destination-bearing">—</span></p>
+    <span id="needle-heading" hidden>—</span>
     <section class="current-position" aria-label="現在地">
       <p class="position-coordinates"><span id="dms-latitude">—</span><span id="dms-longitude">—</span></p>
+      <p id="place-name" class="position-place" hidden></p>
       <p class="position-altitude">高度 <span id="current-altitude">—</span></p>
+      <p class="distance"><span id="compass-distance">—</span> <span>球面距離</span></p>
     </section>
     <p id="compass-status" class="status" role="status">コンパスを準備中</p>
     <button class="start" id="start-compass" type="button" hidden>コンパスを使う</button>
-    <p id="gps-summary" class="status" role="status">位置情報を準備中</p>
+    <p id="gps-summary" class="status" role="status" hidden></p>
     <p id="mqtt-summary" class="status" role="status" hidden></p>
     <div id="hw-quick" class="hw-quick" hidden>
       <button id="hw-toggle" type="button" aria-pressed="false">針の連動を開始</button>

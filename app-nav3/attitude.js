@@ -33,3 +33,31 @@ export function resolveAttitude(alpha, beta, gamma, screenAngle = 0) {
     projectedHeading,
   };
 }
+
+// 端末をどれだけ傾けても使える方位（純正コンパスと同じ考え方）。
+// 画面上端の向き y から、上向き成分 s に応じて画面の法線 z を引いた v = y − s·z の水平方向を使う。
+// 水平なら上端の向き、立てると背面（カメラ側）の向きになり、横に傾けても向きは変わらない。
+// 上下に約 130° を超えると v の水平成分が反転し、純正と同じく北と南が入れ替わる。
+// 戻り値の azimuth は alpha の基準（iOS では起動時の向きなど任意）から時計回りの角度。
+// strength（0〜1）が小さいときは向きが定まらない（入れ替わりの直前）。
+export function poseHeading(alpha, beta, gamma, screenAngle = 0) {
+  if (![alpha, beta, gamma, screenAngle].every(Number.isFinite)) return null;
+  const [cA, sA] = [Math.cos(alpha * radians), Math.sin(alpha * radians)];
+  const [cB, sB] = [Math.cos(beta * radians), Math.sin(beta * radians)];
+  const [cG, sG] = [Math.cos(gamma * radians), Math.sin(gamma * radians)];
+  const screen = screenAngle * radians;
+  const topX = -Math.sin(screen);
+  const topY = Math.cos(screen);
+  // W3C の回転行列 R = Rz(alpha) Rx(beta) Ry(gamma)。列が端末の x・y・z 軸の地上座標（東・北・上）。
+  const colX = [cA * cG - sA * sB * sG, sA * cG + cA * sB * sG, -cB * sG];
+  const colY = [-sA * cB, cA * cB, sB];
+  const z = [cA * sG + sA * sB * cG, sA * sG - cA * sB * cG, cB * cG];
+  const y = [0, 1, 2].map(i => colX[i] * topX + colY[i] * topY);
+  const s = y[2];
+  const v = [0, 1, 2].map(i => y[i] - s * z[i]);
+  const horizontal = Math.hypot(v[0], v[1]);
+  return {
+    azimuth: normalizeAngle(Math.atan2(v[0], v[1]) / radians),
+    strength: Math.min(1, horizontal),
+  };
+}
